@@ -1,0 +1,4 @@
+project_id = "parkwise"
+
+[auth]
+minimum_password_length = 6
