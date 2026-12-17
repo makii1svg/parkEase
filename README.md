@@ -139,15 +139,16 @@ After Phase 3, run
 `supabase/migrations/20261215020000_phase4_attendant_operations.sql` in the
 hosted project's Supabase SQL Editor. It adds attendant-only entry validation
 for reservation or permanent vehicle QR codes, PWD eligibility verification,
-registered-vehicle walk-in check-in, and atomic checkout/payment.
+registered-vehicle walk-in check-in, and database-side checkout/payment support.
 
 The entry function preserves existing immediate reservations and checks
 scheduled start times against the configured early-arrival allowance. PWD
 slots require attendant verification. Walk-in check-in assigns an available
-slot and uses the selected vehicle's rate. Checkout computes the server-side
-fee, records payment, completes the reservation, and releases the slot in one
-transaction. The attendant workspace downloads a PDF receipt from the
-server-confirmed payment values.
+slot and uses the selected vehicle's rate. The attendant UI confirms exit into
+`awaiting_payment`, shows the fee calculated from the saved hourly rate, and
+then records payment separately. The slot remains occupied until payment
+completes the reservation. The attendant workspace downloads a PDF receipt
+from the server-confirmed payment values.
 
 ## Earlier location, slot, and photo migration
 
@@ -226,9 +227,14 @@ on server runtime support.
    `20261215110000_phase5_admin_management.sql`, then
    `20261215130000_reload_schema_cache.sql`, then
    `20261216000000_activity_log_structure.sql`, then
-   `20261216010000_reload_schema_cache.sql`. Do not rerun the initial
+   `20261216010000_reload_schema_cache.sql`, then
+   `20261217000000_attendant_lookup.sql`. Do not rerun the initial
    migration. Run the reload migration after the Phase 5 migration so
-   PostgREST can see `public.activity_logs`.
+   PostgREST can see `public.activity_logs`. The attendant lookup migration
+   adds role-checked vehicle lookup, today's plate-search results and daily
+   payment listing functions. It also retains database-side entry checks with
+   specific error reasons and disables the unused combined checkout/payment
+   RPC. It does not change table structure or parking data.
 2. Import the repository into Vercel and keep the project root set to this
    Next.js app directory.
 3. Configure these environment variables in Vercel:

@@ -5,9 +5,6 @@ import { createClient } from "../../../lib/supabase/server";
 import { AttendantTerminal } from "../terminal";
 
 export default async function AttendantCheckInPage() {
-  await connection();
-  await requireRole("attendant");
-
   return (
     <main className="h-full overflow-hidden bg-slate-50 px-4 py-5 sm:px-8">
       <section className="mx-auto h-full max-w-5xl">
@@ -27,6 +24,7 @@ export default async function AttendantCheckInPage() {
 
 async function CheckInFeature() {
   await connection();
+  await requireRole("attendant");
   const supabase = await createClient();
   const [locationsResult, slotsResult, slotStatusResult] = await Promise.all([
     supabase
@@ -41,17 +39,16 @@ async function CheckInFeature() {
   ]);
 
   if (locationsResult.error) {
-    throw new Error(
-      `Could not load open locations: ${locationsResult.error.message}`,
-    );
+    console.error("Could not load attendant locations:", locationsResult.error);
+    return <DataError />;
   }
   if (slotsResult.error) {
-    throw new Error(`Could not load slots: ${slotsResult.error.message}`);
+    console.error("Could not load attendant slots:", slotsResult.error);
+    return <DataError />;
   }
   if (slotStatusResult.error) {
-    throw new Error(
-      `Could not load slot availability: ${slotStatusResult.error.message}`,
-    );
+    console.error("Could not load attendant slot availability:", slotStatusResult.error);
+    return <DataError />;
   }
 
   const availableSlotIds = new Set(
@@ -83,5 +80,16 @@ async function CheckInFeature() {
       mode="check-in"
       todayReservations={[]}
     />
+  );
+}
+
+function DataError() {
+  return (
+    <p
+      className="rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-950"
+      role="alert"
+    >
+      Check-in information could not be loaded. Refresh the page or try again later.
+    </p>
   );
 }

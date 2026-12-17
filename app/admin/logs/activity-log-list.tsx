@@ -219,6 +219,11 @@ function sentenceForLog(
   }
 
   if (type === "reservation") {
+    if (log.action === "reservation.vehicle_linked") {
+      const customerName =
+        asString(related.customerName) ?? "the customer";
+      return `${subject} linked ${vehicle} to ${customerName}'s reservation${place ? ` for ${place}` : ""}.`;
+    }
     if (log.action.includes("cancel")) {
       return `${subject} cancelled a reservation${place ? ` for ${place}` : ""}.`;
     }

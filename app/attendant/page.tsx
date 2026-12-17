@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { connection } from "next/server";
 import { requireRole } from "../../lib/auth";
 import type { Database } from "../../lib/database.types";
@@ -36,7 +37,23 @@ function isActiveReservation(
   return isActiveReservationStatus(reservation.status);
 }
 
-export default async function AttendantPage() {
+export default function AttendantPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="h-full bg-slate-50 px-4 py-5 sm:px-8">
+          <p className="rounded-xl bg-white p-6 text-sm text-slate-600" role="status">
+            Loading today&apos;s activity...
+          </p>
+        </main>
+      }
+    >
+      <AttendantTodayFeature />
+    </Suspense>
+  );
+}
+
+async function AttendantTodayFeature() {
   await connection();
   await requireRole("attendant");
   const supabase = await createClient();
@@ -65,22 +82,20 @@ export default async function AttendantPage() {
   ]);
 
   if (locationsResult.error) {
-    throw new Error(
-      `Could not load open locations: ${locationsResult.error.message}`,
-    );
+    console.error("Could not load attendant locations:", locationsResult.error);
+    return <TodayDataError />;
   }
   if (slotsResult.error) {
-    throw new Error(`Could not load slots: ${slotsResult.error.message}`);
+    console.error("Could not load attendant slots:", slotsResult.error);
+    return <TodayDataError />;
   }
   if (slotStatusResult.error) {
-    throw new Error(
-      `Could not load slot availability: ${slotStatusResult.error.message}`,
-    );
+    console.error("Could not load attendant slot availability:", slotStatusResult.error);
+    return <TodayDataError />;
   }
   if (reservationsResult.error) {
-    throw new Error(
-      `Could not load today's reservations: ${reservationsResult.error.message}`,
-    );
+    console.error("Could not load attendant reservations:", reservationsResult.error);
+    return <TodayDataError />;
   }
 
   const availableSlotIds = new Set(
@@ -166,6 +181,19 @@ export default async function AttendantPage() {
           todayReservations={todayReservations}
         />
       </section>
+    </main>
+  );
+}
+
+function TodayDataError() {
+  return (
+    <main className="h-full bg-slate-50 px-4 py-5 sm:px-8">
+      <p
+        className="mx-auto max-w-5xl rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-950"
+        role="alert"
+      >
+        Today&apos;s reservations and sessions could not be loaded. Refresh the page or try again later.
+      </p>
     </main>
   );
 }

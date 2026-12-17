@@ -483,7 +483,7 @@ export type Database = {
         }[];
       };
       create_reservation: {
-        Args: { p_slot_id: string };
+        Args: { p_slot_id: string; p_vehicle_id: string };
         Returns: {
           created_id: string;
           created_code: string;
@@ -589,6 +589,86 @@ export type Database = {
           created_paid_at: string;
           created_location_name: string;
           created_slot_code: string;
+        }[];
+      };
+      lookup_attendant_parking: {
+        Args: { p_lookup: string };
+        Returns: {
+          code_to_use: string;
+          vehicle_code: string | null;
+          reservation_code: string | null;
+          reservation_status:
+            | "reserved"
+            | "occupied"
+            | "awaiting_payment"
+            | "completed"
+            | "cancelled"
+            | "expired"
+            | null;
+          plate: string | null;
+          vehicle_type: "car" | "motorcycle" | null;
+          customer_name: string | null;
+          slot_code: string | null;
+          slot_type: "regular" | "motorcycle" | "pwd" | null;
+          location_name: string | null;
+          reserved_at: string | null;
+          start_at: string | null;
+          end_at: string | null;
+          entry_at: string | null;
+          exit_at: string | null;
+          hourly_rate_php: number | null;
+          fee_php: number | null;
+          fee_due_php: number | null;
+          seconds_parked: number | null;
+        }[];
+      };
+      get_attendant_today_payments: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          payment_id: string;
+          plate: string | null;
+          location_name: string;
+          slot_code: string;
+          amount_php: number;
+          method: "cash" | "manual_card" | "other";
+          paid_at: string;
+        }[];
+      };
+      search_attendant_today_by_plate: {
+        Args: { p_plate: string };
+        Returns: {
+          reservation_code: string;
+          reservation_status:
+            | "reserved"
+            | "occupied"
+            | "awaiting_payment"
+            | "completed"
+            | "cancelled"
+            | "expired";
+        }[];
+      };
+      get_attendant_reservation_vehicles: {
+        Args: { p_reservation_code: string };
+        Returns: {
+            plate: string;
+            vehicle_type: string;
+        }[];
+      };
+      get_attendant_entry_block_reason: {
+        Args: { p_reservation_code: string };
+        Returns: string | null;
+      };
+      link_attendant_reservation_vehicle: {
+        Args: {
+            p_reservation_code: string;
+            p_plate: string;
+            p_vehicle_type: string;
+            p_is_new_vehicle: boolean;
+        };
+        Returns: {
+            created_reservation_id: string;
+            created_plate: string;
+            created_vehicle_type: string;
         }[];
       };
     };

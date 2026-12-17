@@ -67,41 +67,13 @@ export async function getPlateForCode(
   supabase: SupabaseClient<Database>,
   code: string,
 ): Promise<string | null> {
-  if (code.startsWith("PWV-")) {
-    const { data, error } = await supabase
-      .from("vehicles")
-      .select("plate")
-      .eq("qr_payload", code)
-      .maybeSingle();
-    if (error) {
-      throw new Error(`Could not load the vehicle plate: ${error.message}`);
-    }
-    return data?.plate ?? null;
+  const { data, error } = await supabase.rpc("lookup_attendant_parking", {
+    p_lookup: code,
+  });
+  if (error) {
+    throw new Error(`Could not load the vehicle plate: ${error.message}`);
   }
-
-  const { data: reservation, error: reservationError } = await supabase
-    .from("reservations")
-    .select("vehicle_id")
-    .eq("reservation_code", code)
-    .maybeSingle();
-  if (reservationError) {
-    throw new Error(
-      `Could not load the reservation vehicle: ${reservationError.message}`,
-    );
-  }
-  if (!reservation?.vehicle_id) {
-    return null;
-  }
-
-  const { data: vehicle, error: vehicleError } = await supabase
-    .from("vehicles")
-    .select("plate")
-    .eq("id", reservation.vehicle_id)
-    .maybeSingle();
-  if (vehicleError) {
-    throw new Error(`Could not load the vehicle plate: ${vehicleError.message}`);
-  }
-  return vehicle?.plate ?? null;
+  return data[0]?.plate ?? null;
 }
 
 export async function getReservationRelatedRecords(

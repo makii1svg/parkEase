@@ -12,6 +12,7 @@ import { createClient } from "../../lib/supabase/server";
 
 const slotSchema = z.object({
   slotId: z.uuid(),
+  vehicleId: z.uuid("Choose a vehicle for this reservation."),
 });
 
 const reservationSchema = z.object({
@@ -43,6 +44,21 @@ function reservationErrorMessage(message: string): string {
     return "This slot is no longer available. Choose another slot.";
   }
 
+  if (
+    normalizedMessage.includes("vehicle is required") ||
+    normalizedMessage.includes("vehicle not found")
+  ) {
+    return "Choose one of your registered vehicles before reserving this slot.";
+  }
+
+  if (normalizedMessage.includes("does not match the selected slot type")) {
+    return "Choose a vehicle that fits this slot type.";
+  }
+
+  if (normalizedMessage.includes("rate has not been configured")) {
+    return "A parking rate is not available for this vehicle type at this location.";
+  }
+
   if (normalizedMessage.includes("only reservations that have not entered")) {
     return "This reservation can no longer be cancelled.";
   }
@@ -56,7 +72,10 @@ export async function createReservationAction(
 ): Promise<ReservationActionState> {
   await requireRole("customer");
 
-  const parsed = slotSchema.safeParse({ slotId: formData.get("slotId") });
+  const parsed = slotSchema.safeParse({
+    slotId: formData.get("slotId"),
+    vehicleId: formData.get("vehicleId"),
+  });
   if (!parsed.success) {
     return { status: "error", message: firstIssueMessage(parsed.error) };
   }
@@ -64,6 +83,7 @@ export async function createReservationAction(
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("create_reservation", {
     p_slot_id: parsed.data.slotId,
+    p_vehicle_id: parsed.data.vehicleId,
   });
 
   if (error) {

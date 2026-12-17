@@ -1,20 +1,24 @@
+import { Suspense } from "react";
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
 import { requireRole } from "../../../lib/auth";
-import { AttendantTerminal } from "../terminal";
 
-export default async function AttendantScanPage() {
+export default function AttendantScanPage() {
+  return (
+    <Suspense
+      fallback={
+        <p className="p-6 text-sm text-slate-600" role="status">
+          Opening check-in...
+        </p>
+      }
+    >
+      <LegacyScanRedirect />
+    </Suspense>
+  );
+}
+
+async function LegacyScanRedirect(): Promise<never> {
   await connection();
   await requireRole("attendant");
-
-  return (
-    <main className="h-full overflow-hidden bg-slate-50 px-4 py-5 sm:px-8">
-      <section className="mx-auto h-full max-w-5xl">
-        <AttendantTerminal
-          locations={[]}
-          mode="scan"
-          todayReservations={[]}
-        />
-      </section>
-    </main>
-  );
+  return redirect("/attendant/check-in");
 }

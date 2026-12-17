@@ -14,7 +14,6 @@ type NavigationItem = {
     | "location"
     | "slots"
     | "today"
-    | "scan"
     | "entry"
     | "exit"
     | "payment"
@@ -46,7 +45,6 @@ const navigationByRole: Record<UserRole, NavigationItem[]> = {
   ],
   attendant: [
     { label: "Today", href: "/attendant", icon: "today" },
-    { label: "Scan", href: "/attendant/scan", icon: "scan" },
     { label: "Check-in", href: "/attendant/check-in", icon: "entry" },
     { label: "Check-out", href: "/attendant/check-out", icon: "exit" },
     { label: "Payments", href: "/attendant/payments", icon: "payment" },
@@ -96,11 +94,6 @@ function NavigationIcon({ name }: { name: NavigationItem["icon"] }) {
       <>
         <rect height="16" rx="2" width="18" x="3" y="5" />
         <path d="M16 3v4M8 3v4M3 11h18" />
-      </>
-    ),
-    scan: (
-      <>
-        <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10M7 9h2m2 6h2m2-6h2" />
       </>
     ),
     entry: <path d="M10 17l5-5-5-5M15 12H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" />,

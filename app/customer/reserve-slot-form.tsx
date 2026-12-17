@@ -61,11 +61,44 @@ export function ReserveSlotForm({
   return (
     <div className="mt-2 space-y-2">
       {status === "available" && !showReservation ? (
-        <form action={formAction}>
+        <form action={formAction} className="space-y-2">
           <input name="slotId" type="hidden" value={slotId} />
+          {eligibleVehicles.length > 0 ? (
+            <label
+              className="block text-xs font-semibold text-slate-700"
+              htmlFor={`reserve-vehicle-${slotId}`}
+            >
+              Reserve with
+              <select
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-950"
+                id={`reserve-vehicle-${slotId}`}
+                name="vehicleId"
+                onChange={(event) => setVehicleId(event.target.value)}
+                required
+                value={selectedVehicleId}
+              >
+                {eligibleVehicles.map((vehicle) => (
+                  <option key={vehicle.id} value={vehicle.id}>
+                    {vehicle.plate} · {vehicle.vehicle_type === "car" ? "Car" : "Motorcycle"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <p className="text-xs text-slate-600">
+              No matching vehicle registered.{" "}
+              <Link
+                className="font-semibold text-indigo-700 underline-offset-2 hover:underline"
+                href="/customer/vehicles"
+              >
+                Add a vehicle
+              </Link>{" "}
+              before reserving.
+            </p>
+          )}
           <button
             className="rounded-md bg-slate-950 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:cursor-wait disabled:opacity-70"
-            disabled={isPending}
+            disabled={isPending || eligibleVehicles.length === 0}
             type="submit"
           >
             {isPending ? "Reserving..." : "Reserve"}
