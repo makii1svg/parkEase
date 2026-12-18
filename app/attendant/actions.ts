@@ -118,11 +118,8 @@ function operationErrorMessage(
     ) {
       return "No vehicle is linked to this reservation. Choose or register one before confirming entry.";
     }
-    if (
-      normalizedMessage.includes("entry_vehicle_mismatch")
-      || normalizedMessage.includes("does not match the selected slot type")
-    ) {
-      return "Vehicle mismatch. Choose a slot that fits this vehicle type.";
+    if (normalizedMessage.includes("entry_vehicle_mismatch")) {
+      return "This vehicle is not linked to the customer's reservation.";
     }
     if (
       normalizedMessage.includes("entry_unknown_code")
@@ -592,12 +589,6 @@ export async function linkAttendantReservationVehicleAction(input: {
       return {
         status: "error",
         message: "That plate is already registered. Choose the customer's existing vehicle.",
-      };
-    }
-    if (message.includes("does not match the selected slot type")) {
-      return {
-        status: "error",
-        message: "That vehicle type does not fit the reserved slot.",
       };
     }
     if (message.includes("rate has not been configured")) {

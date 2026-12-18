@@ -511,6 +511,25 @@ export type Database = {
           created_end_at: string;
         }[];
       };
+      create_unified_reservation: {
+        Args: {
+          p_slot_id: string;
+          p_vehicle_id: string;
+          p_start_at: string | null;
+          p_end_at: string;
+          p_start_now: boolean;
+        };
+        Returns: {
+          created_id: string;
+          created_code: string;
+          created_reserved_at: string;
+          created_location_name: string;
+          created_slot_code: string;
+          created_hourly_rate_php: number;
+          created_start_at: string;
+          created_end_at: string;
+        }[];
+      };
       cancel_reservation: {
         Args: { p_reservation_id: string };
         Returns: boolean;

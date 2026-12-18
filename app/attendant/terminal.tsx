@@ -251,13 +251,9 @@ export function AttendantTerminal({
   const selectedLocation = locations.find(
     (location) => location.id === locationId,
   );
-  const compatibleSlots = selectedLocation?.slots.filter((slot) =>
-    lookup?.vehicleType === "motorcycle"
-      ? slot.slot_type === "motorcycle"
-      : slot.slot_type === "regular" || slot.slot_type === "pwd",
-  ) ?? [];
+  const availableSlots = selectedLocation?.slots ?? [];
   const selectedSlot =
-    compatibleSlots.find((slot) => slot.id === slotId) ?? compatibleSlots[0];
+    availableSlots.find((slot) => slot.id === slotId) ?? availableSlots[0];
 
   return (
     <div
@@ -390,7 +386,6 @@ export function AttendantTerminal({
                         <ReservationVehicleLink
                           onLinked={onVehicleLinked}
                           reservationCode={lookup.reservationCode}
-                          slotType={lookup.slotType}
                           vehicles={lookup.availableVehicles}
                         />
                       )}
@@ -500,7 +495,7 @@ export function AttendantTerminal({
                         </label>
                         <select
                           className="min-h-14 w-full rounded-lg border border-slate-300 bg-white px-4 text-base text-slate-950"
-                          disabled={compatibleSlots.length === 0}
+                          disabled={availableSlots.length === 0}
                           id="walk-in-slot"
                           name="slotId"
                           onChange={(event) => setSlotId(event.target.value)}
@@ -508,11 +503,11 @@ export function AttendantTerminal({
                           value={selectedSlot?.id ?? ""}
                         >
                           <option disabled value="">
-                            {compatibleSlots.length > 0
+                            {availableSlots.length > 0
                               ? "Choose an available slot"
-                              : "No available slots fit this vehicle"}
+                              : "No available slots at this location"}
                           </option>
-                          {compatibleSlots.map((slot) => (
+                          {availableSlots.map((slot) => (
                             <option key={slot.id} value={slot.id}>
                               {slot.code} · {slot.slot_type}
                             </option>

@@ -4,21 +4,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { requireRole } from "../../../lib/auth";
 import { createClient } from "../../../lib/supabase/server";
-import { ReserveSlotForm } from "../reserve-slot-form";
-
-const slotStatusClasses = {
-  available: "border-emerald-200 bg-emerald-50 text-emerald-900",
-  reserved: "border-amber-200 bg-amber-50 text-amber-900",
-  occupied: "border-rose-200 bg-rose-50 text-rose-900",
-  maintenance: "border-slate-300 bg-slate-100 text-slate-700",
-} as const;
-
-const slotStatusLabels = {
-  available: "Available",
-  reserved: "Reserved",
-  occupied: "Occupied",
-  maintenance: "Maintenance",
-} as const;
+import { LocationSlotGrid } from "../location-slot-grid";
 
 export default function CustomerLocationsPage() {
   return (
@@ -214,8 +200,8 @@ async function OpenLocations() {
                       : `PHP ${motorcycleRate.toFixed(2)} / hour`}
                   </p>
                   <p className="mt-1 text-xs text-indigo-800">
-                    PWD spaces use the Car rate. Motorcycles and cars must use
-                    their matching slot types for scheduled reservations.
+                    PWD spaces use the Car rate. An attendant verifies PWD
+                    eligibility at check-in.
                   </p>
                 </div>
               </div>
@@ -232,31 +218,20 @@ async function OpenLocations() {
                   Slot availability is not available right now.
                 </p>
               ) : (
-                <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
-                  {slots.map((slot) => (
-                    <li
-                      aria-label={`${slot.slot_code}: ${slotStatusLabels[slot.status]}`}
-                      className={`rounded-lg border p-3 ${slotStatusClasses[slot.status]}`}
-                      key={slot.slot_id}
-                    >
-                      <span className="block text-sm font-semibold">
-                        {slot.slot_code}
-                      </span>
-                      <span className="mt-0.5 block text-xs">
-                        {slotStatusLabels[slot.status]}
-                      </span>
-                      <ReserveSlotForm
-                        slotCode={slot.slot_code}
-                        slotId={slot.slot_id}
-                        status={slot.status}
-                        slotType={slotTypeById.get(slot.slot_id) ?? "regular"}
-                        vehicles={vehiclesResult.data}
-                        operatingStart={location.operating_start_time}
-                        operatingEnd={location.operating_end_time}
-                      />
-                    </li>
-                  ))}
-                </ul>
+                <LocationSlotGrid
+                  carRate={carRate}
+                  locationName={location.name}
+                  motorcycleRate={motorcycleRate}
+                  operatingEnd={location.operating_end_time}
+                  operatingStart={location.operating_start_time}
+                  slots={slots.map((slot) => ({
+                    id: slot.slot_id,
+                    code: slot.slot_code,
+                    status: slot.status,
+                    type: slotTypeById.get(slot.slot_id) ?? "regular",
+                  }))}
+                  vehicles={vehiclesResult.data}
+                />
               )}
             </div>
           </article>
