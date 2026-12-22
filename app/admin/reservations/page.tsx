@@ -9,7 +9,13 @@ type ReservationStatus =
   Database["public"]["Tables"]["reservations"]["Row"]["status"];
 type VehicleType = Database["public"]["Tables"]["vehicles"]["Row"]["vehicle_type"];
 type SlotType = Database["public"]["Tables"]["slots"]["Row"]["slot_type"];
-type DateFilter = "all" | "today" | "yesterday" | "last7days" | "thismonth";
+type DateFilter =
+  | "all"
+  | "today"
+  | "yesterday"
+  | "last7days"
+  | "thismonth"
+  | "specific";
 
 const reservationStatuses: ReservationStatus[] = [
   "reserved",
@@ -51,7 +57,14 @@ function isSlotType(value: string): value is SlotType {
 }
 
 function isDateFilter(value: string): value is DateFilter {
-  return ["all", "today", "yesterday", "last7days", "thismonth"].includes(value);
+  return [
+    "all",
+    "today",
+    "yesterday",
+    "last7days",
+    "thismonth",
+    "specific",
+  ].includes(value);
 }
 
 function getSingleParam(value: string | string[] | undefined): string | undefined {
@@ -80,12 +93,33 @@ function manilaDate(value: string): string {
   return new Date(`${value}T00:00:00+08:00`).toISOString();
 }
 
+function isValidManilaDateKey(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const date = new Date(`${value}T00:00:00+08:00`);
+  return !Number.isNaN(date.getTime()) && getManilaDateKey(date) === value;
+}
+
 function getDateRange(
   filter: DateFilter,
   now: Date,
+  specificDate?: string,
 ): { start: string; end: string } | null {
   if (filter === "all") {
     return null;
+  }
+
+  if (filter === "specific") {
+    if (!specificDate || !isValidManilaDateKey(specificDate)) {
+      return null;
+    }
+
+    return {
+      start: manilaDate(specificDate),
+      end: manilaDate(shiftDateKey(specificDate, 1)),
+    };
   }
 
   const today = getManilaDateKey(now);
@@ -130,11 +164,18 @@ export default async function AdminReservationsPage({
     : undefined;
   const locationParam = getSingleParam(params.location);
   const dateParam = getSingleParam(params.date);
+  const specificDateParam = getSingleParam(params.specificDate);
   const vehicleTypeParam = getSingleParam(params.vehicleType);
   const slotTypeParam = getSingleParam(params.slotType);
 
   const dateFilter =
     dateParam && isDateFilter(dateParam) ? dateParam : "all";
+  const specificDate =
+    dateFilter === "specific"
+    && specificDateParam
+    && isValidManilaDateKey(specificDateParam)
+      ? specificDateParam
+      : "";
   const vehicleType =
     vehicleTypeParam && isVehicleType(vehicleTypeParam)
       ? vehicleTypeParam
@@ -155,7 +196,7 @@ export default async function AdminReservationsPage({
     && locationsResult.data.some((location) => location.id === locationParam)
       ? locationParam
       : undefined;
-  const dateRange = getDateRange(dateFilter, new Date());
+  const dateRange = getDateRange(dateFilter, new Date(), specificDate);
 
   const [matchingSlotsResult, matchingVehiclesResult] = await Promise.all([
     locationId || slotType
@@ -225,8 +266,8 @@ export default async function AdminReservationsPage({
     }
     if (dateRange) {
       reservationsQuery = reservationsQuery
-        .gte("reserved_at", dateRange.start)
-        .lt("reserved_at", dateRange.end);
+        .gte("start_at", dateRange.start)
+        .lt("start_at", dateRange.end);
     }
 
     const reservationsResult = await reservationsQuery;
@@ -297,6 +338,7 @@ export default async function AdminReservationsPage({
             status ?? "",
             locationId ?? "",
             dateFilter,
+            specificDate,
             vehicleType ?? "",
             slotType ?? "",
           ].join("|")}
@@ -304,14 +346,30 @@ export default async function AdminReservationsPage({
             status: status ?? "",
             location: locationId ?? "",
             date: dateFilter,
+            specificDate,
             vehicleType: vehicleType ?? "",
             slotType: slotType ?? "",
           }}
+          statuses={reservationStatuses.map((value) => ({
+            value,
+            label: statusLabels[value],
+          }))}
           locations={locationsResult.data}
         />
         <p aria-live="polite" className="mt-4 text-sm text-slate-600">
           {reservations.length}{" "}
           {reservations.length === 1 ? "reservation" : "reservations"}
+          {specificDate && (
+            <>
+              {" on "}
+              {new Intl.DateTimeFormat("en-US", {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+                timeZone: "Asia/Manila",
+              }).format(new Date(`${specificDate}T00:00:00+08:00`))}
+            </>
+          )}
         </p>
 
         {reservations.length === 0 ? (
