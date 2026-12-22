@@ -8,7 +8,7 @@ import { isStaleSessionError } from "./supabase/errors";
 
 export type AuthProfile = Pick<
   Database["public"]["Tables"]["profiles"]["Row"],
-  "user_id" | "email" | "full_name" | "role"
+  "user_id" | "email" | "full_name" | "last_name" | "middle_name" | "first_name" | "role"
 >;
 
 export async function getProfileForUser(
@@ -17,7 +17,7 @@ export async function getProfileForUser(
 ): Promise<AuthProfile> {
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("user_id, email, full_name, role")
+    .select("user_id, email, full_name, last_name, middle_name, first_name, role")
     .eq("user_id", userId)
     .maybeSingle();
 

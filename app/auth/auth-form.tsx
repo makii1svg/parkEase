@@ -41,7 +41,7 @@ export function AuthForm({ mode }: AuthFormProps) {
   }
 
   return (
-    <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-950/5 sm:p-8">
+    <section className={`w-full ${isSignup ? "max-w-2xl" : "max-w-md"} rounded-2xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-950/5 sm:p-8`}>
       <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-700">
         PARKWISE
       </p>
@@ -61,23 +61,51 @@ export function AuthForm({ mode }: AuthFormProps) {
         onSubmit={validatePassword}
       >
         {isSignup && (
-          <div>
+          <div className="grid gap-4 sm:grid-cols-3">
             <label
-              className="mb-1.5 block text-sm font-medium text-slate-800"
-              htmlFor="fullName"
+              className="block text-sm font-medium text-slate-800"
+              htmlFor="lastName"
             >
-              Full name
+              Last name
+              <input
+                autoComplete="family-name"
+                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-950 outline-none transition focus:border-cyan-700 focus:ring-2 focus:ring-cyan-700/20"
+                id="lastName"
+                maxLength={50}
+                name="lastName"
+                required
+                type="text"
+              />
             </label>
-            <input
-              autoComplete="name"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-950 outline-none transition focus:border-cyan-700 focus:ring-2 focus:ring-cyan-700/20"
-              id="fullName"
-              maxLength={100}
-              minLength={2}
-              name="fullName"
-              required
-              type="text"
-            />
+            <label
+              className="block text-sm font-medium text-slate-800"
+              htmlFor="middleName"
+            >
+              Middle name
+              <input
+                autoComplete="additional-name"
+                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-950 outline-none transition focus:border-cyan-700 focus:ring-2 focus:ring-cyan-700/20"
+                id="middleName"
+                maxLength={50}
+                name="middleName"
+                type="text"
+              />
+            </label>
+            <label
+              className="block text-sm font-medium text-slate-800"
+              htmlFor="firstName"
+            >
+              First name
+              <input
+                autoComplete="given-name"
+                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-950 outline-none transition focus:border-cyan-700 focus:ring-2 focus:ring-cyan-700/20"
+                id="firstName"
+                maxLength={50}
+                name="firstName"
+                required
+                type="text"
+              />
+            </label>
           </div>
         )}
 

@@ -1,12 +1,15 @@
-import Link from "next/link";
 import { connection } from "next/server";
 import { requireRole } from "../../../lib/auth";
 import type { Database } from "../../../lib/database.types";
 import { createClient } from "../../../lib/supabase/server";
 import { CancelReservationForm } from "../cancel-reservation-form";
+import { ReservationFilters } from "./reservation-filters";
 
 type ReservationStatus =
   Database["public"]["Tables"]["reservations"]["Row"]["status"];
+type VehicleType = Database["public"]["Tables"]["vehicles"]["Row"]["vehicle_type"];
+type SlotType = Database["public"]["Tables"]["slots"]["Row"]["slot_type"];
+type DateFilter = "all" | "today" | "yesterday" | "last7days" | "thismonth";
 
 const reservationStatuses: ReservationStatus[] = [
   "reserved",
@@ -26,6 +29,9 @@ const statusLabels: Record<ReservationStatus, string> = {
   expired: "Expired",
 };
 
+const vehicleTypes: VehicleType[] = ["car", "motorcycle"];
+const slotTypes: SlotType[] = ["regular", "motorcycle", "pwd"];
+
 const dateFormatter = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -36,87 +42,207 @@ function isReservationStatus(value: string): value is ReservationStatus {
   return reservationStatuses.includes(value as ReservationStatus);
 }
 
+function isVehicleType(value: string): value is VehicleType {
+  return vehicleTypes.includes(value as VehicleType);
+}
+
+function isSlotType(value: string): value is SlotType {
+  return slotTypes.includes(value as SlotType);
+}
+
+function isDateFilter(value: string): value is DateFilter {
+  return ["all", "today", "yesterday", "last7days", "thismonth"].includes(value);
+}
+
+function getSingleParam(value: string | string[] | undefined): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+function getManilaDateKey(date: Date): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value;
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+function shiftDateKey(value: string, days: number): string {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days))
+    .toISOString()
+    .slice(0, 10);
+}
+
 function manilaDate(value: string): string {
   return new Date(`${value}T00:00:00+08:00`).toISOString();
+}
+
+function getDateRange(
+  filter: DateFilter,
+  now: Date,
+): { start: string; end: string } | null {
+  if (filter === "all") {
+    return null;
+  }
+
+  const today = getManilaDateKey(now);
+  let startDate: string;
+  let endDate: string;
+
+  switch (filter) {
+    case "today":
+      startDate = today;
+      endDate = shiftDateKey(today, 1);
+      break;
+    case "yesterday":
+      startDate = shiftDateKey(today, -1);
+      endDate = today;
+      break;
+    case "last7days":
+      startDate = shiftDateKey(today, -6);
+      endDate = shiftDateKey(today, 1);
+      break;
+    case "thismonth":
+      startDate = `${today.slice(0, 7)}-01`;
+      endDate = `${shiftDateKey(startDate, 32).slice(0, 7)}-01`;
+      break;
+  }
+
+  return { start: manilaDate(startDate), end: manilaDate(endDate) };
 }
 
 export default async function AdminReservationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{
-    status?: string;
-    location?: string;
-    from?: string;
-    to?: string;
-  }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await connection();
   await requireRole("admin");
   const params = await searchParams;
   const supabase = await createClient();
 
-  const status = params.status && isReservationStatus(params.status)
-    ? params.status
+  const statusParam = getSingleParam(params.status);
+  const status = statusParam && isReservationStatus(statusParam)
+    ? statusParam
     : undefined;
-  const locationId = params.location || undefined;
-  const from = params.from ? manilaDate(params.from) : undefined;
-  const to = params.to
-    ? new Date(`${params.to}T23:59:59.999+08:00`).toISOString()
-    : undefined;
+  const locationParam = getSingleParam(params.location);
+  const dateParam = getSingleParam(params.date);
+  const vehicleTypeParam = getSingleParam(params.vehicleType);
+  const slotTypeParam = getSingleParam(params.slotType);
 
-  let slotIds: string[] | undefined;
-  if (locationId) {
-    const { data: locationSlots, error } = await supabase
-      .from("slots")
-      .select("id")
-      .eq("location_id", locationId);
-    if (error) {
-      throw new Error(`Could not load location slots: ${error.message}`);
-    }
-    slotIds = locationSlots.map((slot) => slot.id);
-  }
+  const dateFilter =
+    dateParam && isDateFilter(dateParam) ? dateParam : "all";
+  const vehicleType =
+    vehicleTypeParam && isVehicleType(vehicleTypeParam)
+      ? vehicleTypeParam
+      : undefined;
+  const slotType =
+    slotTypeParam && isSlotType(slotTypeParam) ? slotTypeParam : undefined;
 
-  let reservationsQuery = supabase
-    .from("reservations")
-    .select(
-      "id, customer_id, slot_id, reservation_code, status, reserved_at, start_at, end_at, entry_at, exit_at, fee_php, cancellation_reason",
-    )
-    .order("reserved_at", { ascending: false });
-
-  if (status) {
-    reservationsQuery = reservationsQuery.eq("status", status);
-  }
-  if (slotIds) {
-    reservationsQuery = reservationsQuery.in("slot_id", slotIds);
-  }
-  if (from) {
-    reservationsQuery = reservationsQuery.gte("reserved_at", from);
-  }
-  if (to) {
-    reservationsQuery = reservationsQuery.lte("reserved_at", to);
+  const locationsResult = await supabase
+    .from("locations")
+    .select("id, name")
+    .order("name");
+  if (locationsResult.error) {
+    throw new Error(`Could not load locations: ${locationsResult.error.message}`);
   }
 
-  const [reservationsResult, locationsResult] = await Promise.all([
-    reservationsQuery,
-    supabase.from("locations").select("id, name").order("name"),
+  const locationId =
+    locationParam
+    && locationsResult.data.some((location) => location.id === locationParam)
+      ? locationParam
+      : undefined;
+  const dateRange = getDateRange(dateFilter, new Date());
+
+  const [matchingSlotsResult, matchingVehiclesResult] = await Promise.all([
+    locationId || slotType
+      ? (() => {
+          let query = supabase.from("slots").select("id");
+          if (locationId) {
+            query = query.eq("location_id", locationId);
+          }
+          if (slotType) {
+            query = query.eq("slot_type", slotType);
+          }
+          return query;
+        })()
+      : Promise.resolve(null),
+    vehicleType
+      ? supabase.from("vehicles").select("id").eq("vehicle_type", vehicleType)
+      : Promise.resolve(null),
   ]);
 
-  if (reservationsResult.error) {
-    throw new Error(
-      `Could not load reservations: ${reservationsResult.error.message}`,
-    );
+  if (matchingSlotsResult?.error) {
+    throw new Error(`Could not load matching slots: ${matchingSlotsResult.error.message}`);
   }
-  if (locationsResult.error) {
-    throw new Error(
-      `Could not load locations: ${locationsResult.error.message}`,
-    );
+  if (matchingVehiclesResult?.error) {
+    throw new Error(`Could not load matching vehicles: ${matchingVehiclesResult.error.message}`);
+  }
+
+  const matchingSlotIds = matchingSlotsResult?.data.map((slot) => slot.id);
+  const matchingVehicleIds = matchingVehiclesResult?.data.map((vehicle) => vehicle.id);
+  const noMatchingSlots = Boolean(matchingSlotIds && matchingSlotIds.length === 0);
+  const noMatchingVehicles = Boolean(
+    matchingVehicleIds && matchingVehicleIds.length === 0,
+  );
+
+  type ReservationListRow = Pick<
+    Database["public"]["Tables"]["reservations"]["Row"],
+    | "id"
+    | "customer_id"
+    | "slot_id"
+    | "reservation_code"
+    | "status"
+    | "reserved_at"
+    | "start_at"
+    | "end_at"
+    | "entry_at"
+    | "exit_at"
+    | "fee_php"
+    | "cancellation_reason"
+  >;
+
+  let reservations: ReservationListRow[] = [];
+  if (!noMatchingSlots && !noMatchingVehicles) {
+    let reservationsQuery = supabase
+      .from("reservations")
+      .select(
+        "id, customer_id, slot_id, reservation_code, status, reserved_at, start_at, end_at, entry_at, exit_at, fee_php, cancellation_reason",
+      )
+      .order("reserved_at", { ascending: false });
+
+    if (status) {
+      reservationsQuery = reservationsQuery.eq("status", status);
+    }
+    if (matchingSlotIds) {
+      reservationsQuery = reservationsQuery.in("slot_id", matchingSlotIds);
+    }
+    if (matchingVehicleIds) {
+      reservationsQuery = reservationsQuery.in("vehicle_id", matchingVehicleIds);
+    }
+    if (dateRange) {
+      reservationsQuery = reservationsQuery
+        .gte("reserved_at", dateRange.start)
+        .lt("reserved_at", dateRange.end);
+    }
+
+    const reservationsResult = await reservationsQuery;
+    if (reservationsResult.error) {
+      throw new Error(
+        `Could not load reservations: ${reservationsResult.error.message}`,
+      );
+    }
+    reservations = reservationsResult.data;
   }
 
   const customerIds = [
-    ...new Set(reservationsResult.data.map((row) => row.customer_id)),
+    ...new Set(reservations.map((row) => row.customer_id)),
   ];
   const slotIdsForRows = [
-    ...new Set(reservationsResult.data.map((row) => row.slot_id)),
+    ...new Set(reservations.map((row) => row.slot_id)),
   ];
   const [profilesResult, slotsResult] = await Promise.all([
     customerIds.length
@@ -166,46 +292,35 @@ export default async function AdminReservationsPage({
           </p>
         </header>
 
-        <form className="mt-6 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5" method="get">
-          <label className="text-xs font-semibold text-slate-700">
-            Status
-            <select className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" defaultValue={status ?? ""} name="status">
-              <option value="">All statuses</option>
-              {reservationStatuses.map((value) => (
-                <option key={value} value={value}>{statusLabels[value]}</option>
-              ))}
-            </select>
-          </label>
-          <label className="text-xs font-semibold text-slate-700">
-            Location
-            <select className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" defaultValue={locationId ?? ""} name="location">
-              <option value="">All locations</option>
-              {locationsResult.data.map((location) => (
-                <option key={location.id} value={location.id}>{location.name}</option>
-              ))}
-            </select>
-          </label>
-          <label className="text-xs font-semibold text-slate-700">
-            From
-            <input className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" defaultValue={params.from ?? ""} name="from" type="date" />
-          </label>
-          <label className="text-xs font-semibold text-slate-700">
-            To
-            <input className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" defaultValue={params.to ?? ""} name="to" type="date" />
-          </label>
-          <div className="flex items-end gap-2">
-            <button className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white" type="submit">Filter</button>
-            <Link className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700" href="/admin/reservations">Clear</Link>
-          </div>
-        </form>
+        <ReservationFilters
+          key={[
+            status ?? "",
+            locationId ?? "",
+            dateFilter,
+            vehicleType ?? "",
+            slotType ?? "",
+          ].join("|")}
+          filters={{
+            status: status ?? "",
+            location: locationId ?? "",
+            date: dateFilter,
+            vehicleType: vehicleType ?? "",
+            slotType: slotType ?? "",
+          }}
+          locations={locationsResult.data}
+        />
+        <p aria-live="polite" className="mt-4 text-sm text-slate-600">
+          {reservations.length}{" "}
+          {reservations.length === 1 ? "reservation" : "reservations"}
+        </p>
 
-        {reservationsResult.data.length === 0 ? (
+        {reservations.length === 0 ? (
           <p className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
             No reservations match these filters.
           </p>
         ) : (
           <section className="mt-6 space-y-4">
-            {reservationsResult.data.map((reservation) => {
+            {reservations.map((reservation) => {
               const profile = profileById.get(reservation.customer_id);
               const slot = slotById.get(reservation.slot_id);
               const locationName = slot

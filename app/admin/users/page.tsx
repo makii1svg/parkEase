@@ -11,6 +11,23 @@ const roleLabels = {
   customer: "Customer",
 } as const;
 
+function formatUserName(profile: {
+  full_name: string;
+  last_name: string | null;
+  middle_name: string | null;
+  first_name: string | null;
+}): string {
+  if (!profile.last_name || !profile.first_name) {
+    return profile.full_name;
+  }
+
+  const firstNames = [profile.first_name, profile.middle_name]
+    .filter((part): part is string => Boolean(part))
+    .join(" ");
+
+  return `${profile.last_name}, ${firstNames}`;
+}
+
 export default async function AdminUsersPage({
   searchParams,
 }: {
@@ -27,7 +44,7 @@ export default async function AdminUsersPage({
 
   let query = supabase
     .from("profiles")
-    .select("user_id, email, full_name, role, created_at")
+    .select("user_id, email, full_name, last_name, middle_name, first_name, role, created_at")
     .order("created_at", { ascending: false });
   if (role) {
     query = query.eq("role", role);
@@ -77,7 +94,7 @@ export default async function AdminUsersPage({
                 <tbody className="divide-y divide-slate-100">
                   {profiles.map((profile) => (
                     <tr key={profile.user_id}>
-                      <td className="px-4 py-3 font-medium text-slate-950">{profile.full_name}</td>
+                      <td className="px-4 py-3 font-medium text-slate-950">{formatUserName(profile)}</td>
                       <td className="px-4 py-3 text-slate-700">{profile.email}</td>
                       <td className="px-4 py-3"><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{roleLabels[profile.role]}</span></td>
                     </tr>

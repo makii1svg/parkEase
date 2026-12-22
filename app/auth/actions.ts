@@ -5,10 +5,11 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getProfileForUser, getRoleHomePath } from "../../lib/auth";
 import type { AuthActionState } from "../../lib/auth-action-state";
+import { buildFullName, namePartsSchema } from "../../lib/name-parts";
 import { createClient } from "../../lib/supabase/server";
 
 const signupSchema = z.object({
-  fullName: z.string().trim().min(2, "Enter your full name.").max(100),
+  ...namePartsSchema.shape,
   email: z.email("Enter a valid email address.").trim().toLowerCase(),
   password: z.string().min(6, "Password must be at least 6 characters.").max(128),
 });
@@ -46,7 +47,9 @@ export async function signUpAction(
   formData: FormData,
 ): Promise<AuthActionState> {
   const parsed = signupSchema.safeParse({
-    fullName: formData.get("fullName"),
+    lastName: formData.get("lastName"),
+    middleName: formData.get("middleName") ?? "",
+    firstName: formData.get("firstName"),
     email: formData.get("email"),
     password: formData.get("password"),
   });
@@ -55,12 +58,18 @@ export async function signUpAction(
     return { status: "error", message: firstIssueMessage(parsed.error) };
   }
 
+  const fullName = buildFullName(parsed.data);
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
-      data: { full_name: parsed.data.fullName },
+      data: {
+        full_name: fullName,
+        last_name: parsed.data.lastName,
+        middle_name: parsed.data.middleName,
+        first_name: parsed.data.firstName,
+      },
       emailRedirectTo: getEmailConfirmationUrl(),
     },
   });

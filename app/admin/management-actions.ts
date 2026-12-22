@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireRole } from "../../lib/auth";
 import { recordActivity } from "../../lib/admin-activity";
 import type { ManagementActionState } from "../../lib/management-action-state";
+import { buildFullName, namePartsSchema } from "../../lib/name-parts";
 import { createAdminClient } from "../../lib/supabase/admin";
 import { createClient } from "../../lib/supabase/server";
 
@@ -52,11 +53,7 @@ const settingsSchema = z.object({
 });
 
 const attendantSchema = z.object({
-  fullName: z
-    .string()
-    .trim()
-    .min(2, "Enter the attendant's full name.")
-    .max(100),
+  ...namePartsSchema.shape,
   email: z.email("Enter a valid email address.").trim().toLowerCase(),
   password: z
     .string()
@@ -296,7 +293,9 @@ export async function createAttendantAction(
   await requireRole("admin");
 
   const parsed = attendantSchema.safeParse({
-    fullName: formData.get("fullName"),
+    lastName: formData.get("lastName"),
+    middleName: formData.get("middleName") ?? "",
+    firstName: formData.get("firstName"),
     email: formData.get("email"),
     password: formData.get("password"),
   });
@@ -304,13 +303,19 @@ export async function createAttendantAction(
     return showActionResult(previousState, firstIssueMessage(parsed.error), "error");
   }
 
+  const fullName = buildFullName(parsed.data);
   const adminSupabase = createAdminClient();
   const { data: createdUser, error: createError } =
     await adminSupabase.auth.admin.createUser({
       email: parsed.data.email,
       password: parsed.data.password,
       email_confirm: true,
-      user_metadata: { full_name: parsed.data.fullName },
+      user_metadata: {
+        full_name: fullName,
+        last_name: parsed.data.lastName,
+        middle_name: parsed.data.middleName,
+        first_name: parsed.data.firstName,
+      },
     });
 
   if (createError) {
@@ -324,7 +329,13 @@ export async function createAttendantAction(
 
   const { error: roleError } = await adminSupabase
     .from("profiles")
-    .update({ role: "attendant" })
+    .update({
+      role: "attendant",
+      full_name: fullName,
+      last_name: parsed.data.lastName,
+      middle_name: parsed.data.middleName,
+      first_name: parsed.data.firstName,
+    })
     .eq("user_id", createdUser.user.id);
 
   if (roleError) {
@@ -348,7 +359,7 @@ export async function createAttendantAction(
       entityType: "profile",
       entityId: createdUser.user.id,
       relatedRecords: {
-        personName: parsed.data.fullName,
+        personName: fullName,
         email: parsed.data.email,
       },
       oldValues: {},

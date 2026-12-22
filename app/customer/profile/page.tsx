@@ -23,6 +23,24 @@ export default async function CustomerProfilePage() {
         <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <dl className="grid gap-4 sm:grid-cols-2">
             <div>
+              <dt className="text-sm text-slate-500">Last name</dt>
+              <dd className="mt-1 font-semibold text-slate-950">
+                {profile.last_name || "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm text-slate-500">Middle name</dt>
+              <dd className="mt-1 font-semibold text-slate-950">
+                {profile.middle_name || "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm text-slate-500">First name</dt>
+              <dd className="mt-1 font-semibold text-slate-950">
+                {profile.first_name || "—"}
+              </dd>
+            </div>
+            <div>
               <dt className="text-sm text-slate-500">Full name</dt>
               <dd className="mt-1 font-semibold text-slate-950">
                 {profile.full_name}

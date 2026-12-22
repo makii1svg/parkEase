@@ -15,6 +15,9 @@ export type Database = {
           user_id: string;
           email: string;
           full_name: string;
+          last_name: string | null;
+          middle_name: string | null;
+          first_name: string | null;
           role: UserRole;
           created_at: string;
           updated_at: string;
@@ -23,6 +26,9 @@ export type Database = {
           user_id: string;
           email: string;
           full_name: string;
+          last_name?: string | null;
+          middle_name?: string | null;
+          first_name?: string | null;
           role?: UserRole;
           created_at?: string;
           updated_at?: string;
@@ -30,6 +36,9 @@ export type Database = {
         {
           email?: string;
           full_name?: string;
+          last_name?: string | null;
+          middle_name?: string | null;
+          first_name?: string | null;
           role?: UserRole;
           updated_at?: string;
         }

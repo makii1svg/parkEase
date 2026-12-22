@@ -15,29 +15,51 @@ export function AttendantUserForm() {
 
   return (
     <form action={formAction} className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block text-sm font-medium text-slate-800" htmlFor="attendant-full-name">
-          Full name
+      <div className="grid gap-4 sm:grid-cols-3">
+        <label className="block text-sm font-medium text-slate-800" htmlFor="attendant-last-name">
+          Last name
           <input
             className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-950"
-            id="attendant-full-name"
-            maxLength={100}
-            name="fullName"
+            autoComplete="family-name"
+            id="attendant-last-name"
+            maxLength={50}
+            name="lastName"
             required
           />
         </label>
-        <label className="block text-sm font-medium text-slate-800" htmlFor="attendant-email">
-          Email
+        <label className="block text-sm font-medium text-slate-800" htmlFor="attendant-middle-name">
+          Middle name
           <input
-            autoComplete="email"
             className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-950"
-            id="attendant-email"
-            name="email"
+            autoComplete="additional-name"
+            id="attendant-middle-name"
+            maxLength={50}
+            name="middleName"
+          />
+        </label>
+        <label className="block text-sm font-medium text-slate-800" htmlFor="attendant-first-name">
+          First name
+          <input
+            className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-950"
+            autoComplete="given-name"
+            id="attendant-first-name"
+            maxLength={50}
+            name="firstName"
             required
-            type="email"
           />
         </label>
       </div>
+      <label className="block text-sm font-medium text-slate-800" htmlFor="attendant-email">
+        Email
+        <input
+          autoComplete="email"
+          className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-950"
+          id="attendant-email"
+          name="email"
+          required
+          type="email"
+        />
+      </label>
       <label className="block text-sm font-medium text-slate-800" htmlFor="attendant-password">
         Temporary password
         <PasswordInput
